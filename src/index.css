@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-headline: "Manrope", sans-serif;
+
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-surface: var(--surface);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-outline: var(--outline);
+  --color-on-surface: var(--on-surface);
+}
+
+:root {
+  --primary: #006067;
+  --secondary: #994700;
+  --surface: #f8faf9;
+  --surface-container-low: #f2f4f3;
+  --surface-container-high: #e1e3e2;
+  --surface-container-lowest: #ffffff;
+  --outline: #6e797a;
+  --on-surface: #191c1c;
+}
+
+.dark {
+  --primary: #4fd8e5;
+  --secondary: #ffb68d;
+  --surface: #0e1415;
+  --surface-container-low: #1a2021;
+  --surface-container-high: #2a3132;
+  --surface-container-lowest: #000000;
+  --outline: #899394;
+  --on-surface: #e1e3e2;
+}
+
+@layer base {
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@400;600;700;800&display=swap');
+
+  body {
+    @apply font-sans bg-surface text-on-surface transition-colors duration-300;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-headline;
+  }
+}

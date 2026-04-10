@@ -1,0 +1,226 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{userId}
+    // Fields:
+    //   - uid: string (required) - The unique ID of the user.
+    //   - displayName: string (required) - The user's display name.
+    //   - email: string (required, email format) - The user's email address.
+    //   - photoURL: string (optional, uri format) - The user's profile picture URL.
+    //   - role: string (required, enum: ["umkm", "designer"]) - The user's role.
+    //   - bio: string (optional) - A short bio.
+    //   - createdAt: timestamp (required) - When the account was created.
+    //
+    // Collection: /projects/{projectId}
+    // Fields:
+    //   - id: string (required) - The unique ID of the project.
+    //   - ownerId: string (required) - The UID of the UMKM owner.
+    //   - title: string (required) - The title of the project.
+    //   - category: string (required) - The category of the project.
+    //   - description: string (required) - The detailed project brief.
+    //   - budget: string (required) - The budget for the project.
+    //   - deadline: timestamp (optional) - The deadline.
+    //   - status: string (required, enum: ["open", "in-progress", "review", "completed"]) - The status.
+    //   - assignedDesignerId: string (optional) - The UID of the assigned designer.
+    //   - createdAt: timestamp (required) - When the project was posted.
+    //   - urgent: bool (optional) - Whether the project is urgent.
+    //
+    // Collection: /applications/{applicationId}
+    // Fields:
+    //   - projectId: string (required)
+    //   - projectTitle: string (required)
+    //   - ownerId: string (required)
+    //   - designerId: string (required)
+    //   - designerName: string (required)
+    //   - designerPhoto: string (optional)
+    //   - coverLetter: string (optional)
+    //   - portfolioUrl: string (optional)
+    //   - status: string (required, enum: ["pending", "accepted", "rejected"])
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: /notifications/{notificationId}
+    // Fields:
+    //   - userId: string (required)
+    //   - title: string (required)
+    //   - message: string (required)
+    //   - type: string (required)
+    //   - read: bool (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: /conversations/{conversationId}
+    // Fields:
+    //   - participants: array of strings (required)
+    //   - participantDetails: array of objects (required)
+    //   - projectId: string (required)
+    //   - projectTitle: string (required)
+    //   - lastMessage: string (optional)
+    //   - updatedAt: timestamp (required)
+    //
+    // Collection: /conversations/{conversationId}/messages/{messageId}
+    // Fields:
+    //   - text: string (required)
+    //   - senderId: string (required)
+    //   - senderName: string (required)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function isProjectOwner(projectId) {
+      return isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    function isAssignedDesigner(projectId) {
+      return isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.assignedDesignerId == request.auth.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && url.size() < 500;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "athillayusuf06@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'displayName', 'email', 'photoURL', 'role', 'bio', 'createdAt', 'businessName', 'businessType', 'totalBudget', 'location', 'website', 'instagram', 'twitter', 'github', 'skills', 'verified', 'specialization', 'rating', 'reviewsCount', 'portfolioCover']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 100 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.role in ['umkm', 'designer', 'admin'] &&
+             data.createdAt is timestamp &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() < 5000)) &&
+             (!('location' in data) || (data.location is string && data.location.size() < 100)) &&
+             (!('website' in data) || (data.website is string && data.website.size() < 500)) &&
+             (!('instagram' in data) || (data.instagram is string && data.instagram.size() < 100)) &&
+             (!('twitter' in data) || (data.twitter is string && data.twitter.size() < 100)) &&
+             (!('github' in data) || (data.github is string && data.github.size() < 100)) &&
+             (!('skills' in data) || (data.skills is list)) &&
+             (!('verified' in data) || (data.verified is bool)) &&
+             (!('specialization' in data) || (data.specialization is string)) &&
+             (!('rating' in data) || (data.rating is number)) &&
+             (!('reviewsCount' in data) || (data.reviewsCount is number)) &&
+             (!('portfolioCover' in data) || (data.portfolioCover is string));
+    }
+
+    function isValidProject(data) {
+      return hasOnlyAllowedFields(['ownerId', 'ownerName', 'title', 'category', 'description', 'budget', 'deadline', 'status', 'assignedDesignerId', 'assignedDesignerName', 'assignedDesignerPhoto', 'createdAt', 'urgent', 'finalAssetUrl', 'finalAssetType', 'finalAssetNote', 'currentDesignUrl', 'lastSubmissionNote', 'lastSubmissionAt', 'progress', 'tasks', 'paymentProofUrl', 'paymentFileName', 'paymentAssetType', 'paymentNote', 'paymentStatus', 'isRated']) &&
+             data.ownerId is string && 
+             (request.method == 'create' ? data.ownerId == request.auth.uid : data.ownerId == resource.data.ownerId) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.category is string && data.category.size() > 0 &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 5000 &&
+             data.budget is string && data.budget.size() > 0 &&
+             data.status in ['open', 'in-progress', 'review', 'completed'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return hasOnlyAllowedFields(['projectId', 'projectTitle', 'ownerId', 'designerId', 'designerName', 'designerPhoto', 'coverLetter', 'portfolioUrl', 'status', 'createdAt']) &&
+             data.projectId is string && data.projectId.size() > 0 &&
+             data.designerId is string && 
+             (request.method == 'create' ? data.designerId == request.auth.uid : data.designerId == resource.data.designerId) &&
+             data.status in ['pending', 'accepted', 'rejected'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return hasOnlyAllowedFields(['userId', 'title', 'message', 'type', 'read', 'createdAt']) &&
+             data.userId is string &&
+             data.read is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return hasOnlyAllowedFields(['participants', 'participantDetails', 'projectId', 'projectTitle', 'lastMessage', 'updatedAt']) &&
+             data.participants is list &&
+             request.auth.uid in data.participants &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return hasOnlyAllowedFields(['text', 'image', 'senderId', 'senderName', 'createdAt', 'edited', 'updatedAt']) &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() || resource.data.role == 'designer';
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && 
+                      (request.resource.data.role == resource.data.role || isAdmin());
+      allow update: if isAuthenticated() && resource.data.role == 'designer' && 
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'reviewsCount']);
+    }
+
+    match /projects/{projectId} {
+      allow read: if resource.data.status == 'open' || isAuthenticated();
+      allow create: if isAuthenticated() && isValidProject(request.resource.data);
+      allow update: if (isProjectOwner(projectId) || isAssignedDesigner(projectId) || isAdmin()) && isValidProject(request.resource.data);
+      allow delete: if isProjectOwner(projectId) || isAdmin();
+    }
+
+    match /applications/{applicationId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.ownerId || request.auth.uid == resource.data.designerId || isAdmin());
+      allow create: if isAuthenticated() && isValidApplication(request.resource.data);
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.ownerId || request.auth.uid == resource.data.designerId || isAdmin()) && isValidApplication(request.resource.data);
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isOwner(resource.data.userId);
+      allow create: if isAuthenticated() && isValidNotification(request.resource.data);
+      allow update: if isOwner(resource.data.userId) && isValidNotification(request.resource.data);
+    }
+
+    match /conversations/{conversationId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow create: if isAuthenticated() && isValidConversation(request.resource.data);
+      allow update: if isAuthenticated() && request.auth.uid in resource.data.participants && isValidConversation(request.resource.data);
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+        allow create: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants && isValidMessage(request.resource.data);
+        allow update: if isAuthenticated() && request.auth.uid == resource.data.senderId && isValidMessage(request.resource.data);
+        allow delete: if isAuthenticated() && request.auth.uid == resource.data.senderId;
+      }
+    }
+  }
+}

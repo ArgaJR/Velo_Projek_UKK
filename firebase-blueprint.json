@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information for both UMKM and Designers",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["umkm", "designer"] },
+        "bio": { "type": "string" },
+        "businessName": { "type": "string" },
+        "location": { "type": "string" },
+        "website": { "type": "string" },
+        "instagram": { "type": "string" },
+        "twitter": { "type": "string" },
+        "github": { "type": "string" },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Design project brief posted by UMKM",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "budget": { "type": "string" },
+        "deadline": { "type": "string", "format": "date-time" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "designerId": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "in-progress", "review", "completed"] },
+        "urgent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "ownerId", "status"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Designer's application for a project",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "designerId": { "type": "string" },
+        "designerName": { "type": "string" },
+        "coverLetter": { "type": "string" },
+        "portfolioUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for users",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Chat conversation between UMKM and Designer",
+      "type": "object",
+      "properties": {
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "projectId": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual chat message",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "User profiles" },
+    "/projects/{projectId}": { "schema": "Project", "description": "Project briefs" },
+    "/applications/{applicationId}": { "schema": "Application", "description": "Project applications" },
+    "/notifications/{notificationId}": { "schema": "Notification", "description": "User notifications" },
+    "/conversations/{conversationId}": { "schema": "Conversation", "description": "Chat threads" },
+    "/conversations/{conversationId}/messages/{messageId}": { "schema": "Message", "description": "Chat messages" }
+  }
+}
